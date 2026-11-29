@@ -302,6 +302,12 @@ test("workflow stage filtering counts retries independently of other stages", as
     const data = JSON.parse(response.text);
     assert.equal(data.counts.find((item: { stage: string }) => item.stage === "Validation").attempts, 2);
     assert.deepEqual(data.executions.map((item: { id: number }) => item.id), [1]);
+    assert.equal(data.job.latest_stage, "Publication");
+    assert.deepEqual(data.transitions, [
+      { source: "Planning", target: "Validation" },
+      { source: "Repair", target: "Validation" },
+      { source: "Validation", target: "Repair" },
+    ]);
     assert.equal((await http.call("/api/snapshot?view=workflow&issue=13&stage=constructor")).status, 200);
   } finally { await http.close(); await data.cleanup(); }
 });

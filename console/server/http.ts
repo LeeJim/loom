@@ -101,7 +101,7 @@ export function consoleServer({
               catch { temporalUnavailable = true; }
             }
             return result || temporal.counts.length
-              ? json(200, { job: null, counts: [], executions: [], nextBefore: null, ...result,
+              ? json(200, { job: null, counts: [], transitions: [], executions: [], nextBefore: null, ...result,
                 temporal: temporal.activities, temporalCounts: temporal.counts,
                 temporalNextBefore: temporal.nextBefore, temporalUnavailable })
               : fail(404, "not_found");

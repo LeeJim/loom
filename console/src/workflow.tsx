@@ -1,21 +1,23 @@
 import { useState } from "react";
 import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ArrowUpRight, CornerDownRight } from "lucide-react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { api, ApiError, repository, type Session, type Timeline } from "./api";
 import { Badge, Empty, Json, labels, Page, Panel, ReadState, Refresh, time, useResource } from "./ui";
 import { canonicalStage, workflowStages } from "../server/workflow-stages";
 import { stageAttempts } from "./workflow-attempts";
+import { WorkflowGraph, workflowLabel } from "./workflow-graph";
 
 type Workflow = {
   job: {
     number: number; title: string; stage: string; last_error: string | null;
-    pr_url: string | null; manual_status: string | null; publication_status: string | null;
+    pr_url: string | null; latest_stage: string | null; ci_conclusion: string | null; plan_state: string | null; manual_status: string | null; publication_status: string | null;
     publication_error: string | null; plan_id: string | null; plan_error: string | null;
     comment_url: string | null; manual_allowed: number;
   } | null;
   executions: Timeline[];
   nextBefore: number | null;
   counts: { stage: string; attempts: number }[];
+  transitions: { source: string; target: string }[];
   temporalCounts: { stage: string; attempts: number }[];
   temporalNextBefore: number | null;
   temporal: { id: number; activity: string; attempt: number; status: string;
@@ -57,12 +59,21 @@ export function IssueWorkflow() {
     const stage = canonicalStage(row.stage);
     counts.set(stage, (counts.get(stage) || 0) + row.attempts);
   }
-  const current = job?.publication_status === "failed" || job?.publication_status === "running"
-    ? "Publication" : job?.stage === "Stopped" ? "Planning" : canonicalStage(job?.stage || "");
-  const standard = new Set<string>([...workflowStages, "Repair"]);
-  const extra = [...counts.keys()].filter(stage => !standard.has(stage));
-  const selected = params.get("stage") || (standard.has(current) ? current :
-    [...workflowStages, "Repair", ...extra].find(stage => counts.has(stage)) || "Planning");
+  const latestActivity = overview.data?.temporal[0];
+  const activeActivity = latestActivity && ["running", "failed"].includes(latestActivity.status)
+    ? canonicalStage(latestActivity.activity) : null;
+  const failureStage = job?.publication_status === "failed"
+    ? "Publication" : job?.stage === "Stopped" ? canonicalStage(job.latest_stage || "Planning") : null;
+  const ciFailure = Boolean(job?.pr_url && job.ci_conclusion && !["success", "skipped", "neutral"].includes(job.ci_conclusion));
+  const current = failureStage || (job?.pr_url ? (job.ci_conclusion && !ciFailure ? null : "CI")
+    : job?.publication_status === "running" || (job?.stage === "Delivery" && job.plan_state === "approved")
+      ? "Publication" : job ? canonicalStage(job.stage) : activeActivity);
+  const reached = new Set<string>();
+  if (job?.plan_state === "approved" || job?.comment_url) reached.add("Approval");
+  if (job?.pr_url) reached.add("Publication");
+  if (job?.ci_conclusion) reached.add("CI");
+  const selected = params.get("stage") || current || (job?.ci_conclusion ? "CI" :
+    [...workflowStages, "Repair", ...counts.keys()].find(stage => counts.has(stage)) || "Planning");
   const query = new URLSearchParams(base);
   query.set("stage", selected);
   if (before) query.set("before", before);
@@ -110,29 +121,13 @@ export function IssueWorkflow() {
       {notice && <div className="notice" role="status">{notice}</div>}
     </Panel>}
     {overview.data && <Panel title="编排流程">
-      <ol className="workflow-graph" aria-label="编排流程阶段">
-        {workflowStages.map((stage, index) => <li key={stage}>
-          {index > 0 && <ArrowRight size={16} aria-hidden="true" />}
-          <button className="workflow-node" aria-pressed={selected === stage} onClick={() => choose(stage)}>
-            <strong>{labels[stage] || (stage === "Approval" ? "方案审批" : stage)}</strong>
-            <small>{counts.get(stage) || 0} 次执行</small>
-            {current === stage && <Badge value={failed ? "failed" : job?.stage} />}
-          </button>
-        </li>)}
-      </ol>
-      <div className="workflow-branch">
-        <CornerDownRight size={16} aria-hidden="true" /><span>验证失败后</span>
-        <button className="workflow-node" aria-pressed={selected === "Repair"} onClick={() => choose("Repair")}>
-          <strong>修复</strong><small>{counts.get("Repair") || 0} 次执行</small>
-        </button>
-        <span>再返回验证</span>
-      </div>
-      {extra.length > 0 && <div className="workflow-branch">{extra.map(stage =>
-        <button key={stage} className="workflow-node" aria-pressed={selected === stage} onClick={() => choose(stage)}>
-          <strong>{labels[stage] || stage}</strong><small>{counts.get(stage)} 次执行</small>
-        </button>)}</div>}
+      <WorkflowGraph counts={counts} selected={selected} choose={choose} current={current} reached={reached}
+        failure={Boolean(failed || failureStage || ciFailure || (!job && latestActivity?.status === "failed"))}
+        transitions={overview.data.transitions.map(edge => ({
+          source: canonicalStage(edge.source), target: canonicalStage(edge.target),
+        }))} />
     </Panel>}
-    {overview.data && <Panel title={`${labels[selected] || (selected === "Approval" ? "方案审批" : selected)} · ${total} 次执行`}>
+    {overview.data && <Panel title={`${workflowLabel(selected)} · ${total} 次执行`}>
       {selected === current && failed && <div className="notice" role="status">{failed}
         {action && job?.manual_allowed ? session?.user
           ? <button className="button small" disabled={busy} onClick={resume}>{action}</button>
