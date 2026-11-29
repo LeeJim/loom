@@ -34,7 +34,7 @@ export type Capabilities = {
 export type Session = { enabled: boolean; user: { id: number; login: string } | null };
 export type Timeline = Execution & {
   stages: { id: number; stage: string; recorded_at: string }[];
-  artifacts: { id: number; stage: string; direction: string; payload: unknown; recorded_at: string }[];
+  artifacts: { id: number; stage_event_id?: number | null; stage: string; direction: string; payload: unknown; recorded_at: string }[];
 };
 export type Finding = { execution_id: number; stage: string; evidence: unknown; suggestion: string };
 export type Temporal = { enabled: boolean; activities: { id: number; issue_number: number; activity: string;

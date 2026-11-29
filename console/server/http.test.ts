@@ -285,3 +285,23 @@ test("Issue workflow exposes stage data and permits retry of a failed approved p
     assert.equal(queued.job.manual_allowed, 0);
   } finally { await clientHttp.close(); await data.cleanup(); }
 });
+
+test("workflow stage filtering counts retries independently of other stages", async () => {
+  const data = await fixture();
+  const db = new DatabaseSync(data.path);
+  db.exec(`INSERT INTO workflow_stage_events VALUES
+      (2,1,'Validation','2026-01-01 00:01:00'),(3,1,'Repair','2026-01-01 00:01:02'),
+      (4,1,'Validation','2026-01-01 00:01:04');
+    INSERT INTO workflow_executions VALUES (2,13,'issue','completed','2026-01-01 00:02:00',NULL,NULL);
+    INSERT INTO workflow_stage_events VALUES (5,2,'Publication','2026-01-01 00:02:00');`);
+  db.close();
+  const http = await client(data.path, new OAuth("https://console.test"));
+  try {
+    const response = await http.call("/api/snapshot?view=workflow&issue=13&stage=Validation");
+    assert.equal(response.status, 200);
+    const data = JSON.parse(response.text);
+    assert.equal(data.counts.find((item: { stage: string }) => item.stage === "Validation").attempts, 2);
+    assert.deepEqual(data.executions.map((item: { id: number }) => item.id), [1]);
+    assert.equal((await http.call("/api/snapshot?view=workflow&issue=13&stage=constructor")).status, 200);
+  } finally { await http.close(); await data.cleanup(); }
+});

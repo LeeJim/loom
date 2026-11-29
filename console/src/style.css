@@ -108,3 +108,11 @@ tr:last-child td { border-bottom: none; }
   .metric { padding: 12px; }
   .rows > li { flex-wrap: wrap; }
 }
+.workflow-graph { display: flex; align-items: center; gap: 8px; overflow-x: auto; list-style: none; padding: 16px 18px; margin: 0; }
+.workflow-graph li, .workflow-branch { display: flex; align-items: center; gap: 8px; flex: none; }
+.workflow-graph li > svg, .workflow-branch > svg, .workflow-branch > span { color: var(--muted); flex: none; }
+.workflow-branch { padding: 0 18px 16px; flex-wrap: wrap; }
+.workflow-node { display: grid; gap: 5px; text-align: left; padding: 9px 11px; min-width: 90px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: inherit; cursor: pointer; }
+.workflow-node[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.workflow-node small { color: var(--muted); }
+.workflow-node .badge { justify-self: start; }

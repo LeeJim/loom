@@ -45,7 +45,7 @@ export function timeline(db: DatabaseSync, id: number) {
   };
 }
 
-export function workflowDetail(db: DatabaseSync, issue: number, before: number | null) {
+export function workflowDetail(db: DatabaseSync, issue: number, before: number | null, stages: string[] = []) {
   db.exec("BEGIN");
   const job = db.prepare(`
     SELECT j.number,j.title,j.stage,j.last_error,pr.pr_url,
@@ -61,20 +61,50 @@ export function workflowDetail(db: DatabaseSync, issue: number, before: number |
     WHERE j.number=?
   `).get(issue);
   if (!job) return;
-  const runs = db.prepare(`SELECT id FROM workflow_executions
-    WHERE issue_number=? AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT 13`).all(issue, before, before);
+  const counts = db.prepare(`
+    WITH runs AS (SELECT id FROM workflow_executions WHERE issue_number=?),
+    occurrences AS (
+      SELECT s.stage FROM workflow_stage_events s JOIN runs ON runs.id=s.execution_id
+      UNION ALL
+      SELECT a.stage FROM workflow_artifacts a JOIN runs ON runs.id=a.execution_id
+      WHERE NOT EXISTS (SELECT 1 FROM workflow_stage_events s WHERE s.execution_id=a.execution_id AND s.stage=a.stage)
+      GROUP BY a.execution_id,a.stage
+    )
+    SELECT stage,count(*) AS attempts FROM occurrences GROUP BY stage
+  `).all(issue);
+  const placeholders = stages.map(() => "?").join(",");
+  const filter = stages.length ? `AND (
+    EXISTS (SELECT 1 FROM workflow_stage_events WHERE execution_id=e.id AND stage IN (${placeholders}))
+    OR EXISTS (SELECT 1 FROM workflow_artifacts WHERE execution_id=e.id AND stage IN (${placeholders}))
+  )` : "";
+  const runs = db.prepare(`SELECT id FROM workflow_executions e
+    WHERE issue_number=? AND (? IS NULL OR id<?) ${filter} ORDER BY id DESC LIMIT 13`)
+    .all(issue, before, before, ...stages, ...stages);
   const page = runs.slice(0, 12);
-  return { job, executions: page.map(row => timeline(db, Number(row.id))),
+  return { job, counts, executions: page.map(row => timeline(db, Number(row.id))),
     nextBefore: runs.length > 12 ? Number(page.at(-1)?.id) : null };
 }
 
-export function temporalActivities(path?: string, issue: number | null = null) {
-  if (!path) return { enabled: false, activities: [] };
-  return withDb(path, true, db => ({ enabled: true, activities: db.prepare(`
-    SELECT id,workflow_id,issue_number,activity,attempt,status,inputs,output,started_at,finished_at
-    FROM temporal_activity_records WHERE (? IS NULL OR issue_number=?) ORDER BY id DESC LIMIT 60
-  `).all(issue, issue).map(row => ({ ...row, inputs: JSON.parse(String(row.inputs)),
-    output: row.output === null ? null : JSON.parse(String(row.output)) })) }));
+export function temporalActivities(path?: string, issue: number | null = null,
+                                   stages: string[] = [], before: number | null = null) {
+  if (!path) return { enabled: false, activities: [], counts: [], nextBefore: null };
+  return withDb(path, true, db => {
+    const filter = stages.length ? `AND activity IN (${stages.map(() => "?").join(",")})` : "";
+    const rows = db.prepare(`
+      SELECT id,workflow_id,issue_number,activity,attempt,status,inputs,output,started_at,finished_at
+      FROM temporal_activity_records WHERE (? IS NULL OR issue_number=?) AND (? IS NULL OR id<?)
+      ${filter} ORDER BY id DESC LIMIT 61
+    `).all(issue, issue, before, before, ...stages);
+    return {
+      enabled: true,
+      counts: issue === null ? [] : db.prepare(`
+        SELECT activity AS stage,count(*) AS attempts FROM temporal_activity_records WHERE issue_number=?
+        GROUP BY activity`).all(issue),
+      activities: rows.slice(0, 60).map(row => ({ ...row, inputs: JSON.parse(String(row.inputs)),
+        output: row.output === null ? null : JSON.parse(String(row.output)) })),
+      nextBefore: rows.length > 60 ? Number(rows[59].id) : null,
+    };
+  });
 }
 
 export function audit(db: DatabaseSync) {
