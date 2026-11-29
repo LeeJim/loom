@@ -122,3 +122,17 @@ tr:last-child td { border-bottom: none; }
 .workflow-flow-node[data-state="visited"], .workflow-flow-legend [data-state="visited"] { --flow-border: #90c5b2; --flow-fill: #ebf8f2; --flow-text: #17654c; }
 .workflow-flow-node[data-state="current"], .workflow-flow-legend [data-state="current"] { --flow-border: #8c81da; --flow-fill: #f2efff; --flow-text: #443399; }
 .workflow-flow-node[data-state="failed"], .workflow-flow-legend [data-state="failed"] { --flow-border: #e39898; --flow-fill: #fff2f2; --flow-text: #991b1b; }
+
+.workflow-payload-fields { margin: 8px 0 0; overflow-wrap: anywhere; }
+.workflow-payload-fields > div { padding: 8px 12px; border-top: 1px solid var(--line); }
+.workflow-payload-fields dt { color: var(--muted); font-family: monospace; font-size: 12px; }
+.workflow-payload-fields dd { margin: 4px 0 0; min-width: 0; }
+.workflow-payload-list { margin: 4px 0; padding-left: 24px; }
+.workflow-payload-list > li + li { margin-top: 6px; }
+.workflow-payload-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.workflow-payload-markdown { overflow-x: auto; overflow-wrap: anywhere; }
+.workflow-payload-markdown > :first-child { margin-top: 0; }
+.workflow-payload-markdown > :last-child { margin-bottom: 0; }
+.workflow-payload-markdown pre { padding: 12px; overflow-x: auto; background: #f6f6f8; border-radius: 7px; }
+.workflow-payload-markdown blockquote { margin-left: 0; padding-left: 12px; border-left: 3px solid var(--line); }
+.workflow-payload-markdown a { color: var(--accent); text-decoration: underline; }

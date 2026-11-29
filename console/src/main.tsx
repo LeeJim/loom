@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Activity, Blocks, ChevronRight, CircleCheck, ClipboardList, FileText, Github, LayoutDashboard, LogOut, FlaskConical, Workflow } from "lucide-react";
@@ -9,8 +9,9 @@ import { CapabilitiesPage, Workers } from "./operations";
 import { Audit, ExecutionDetail, Executions } from "./history";
 import { Logs } from "./logs";
 import { Experiments } from "./experiments";
-import { IssueWorkflow } from "./workflow";
 import "./style.css";
+
+const IssueWorkflow = lazy(() => import("./workflow").then(module => ({ default: module.IssueWorkflow })));
 
 const navigation = [
   { to: "/", label: "总览", icon: LayoutDashboard },
@@ -60,7 +61,7 @@ createRoot(document.getElementById("root")!).render(<StrictMode><BrowserRouter b
     <Route element={<Layout />}>
       <Route index element={<Overview />} />
       <Route path="tasks" element={<Tasks />} />
-      <Route path="tasks/:issue" element={<IssueWorkflow />} />
+      <Route path="tasks/:issue" element={<Suspense fallback={<p role="status">正在加载任务详情…</p>}><IssueWorkflow /></Suspense>} />
       <Route path="executions" element={<Executions />} />
       <Route path="executions/:id" element={<ExecutionDetail />} />
       <Route path="workers" element={<Workers />} />
