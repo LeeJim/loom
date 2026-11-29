@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { api, ApiError, repository, type Session, type Timeline } from "./api";
-import { Badge, Empty, Json, labels, Page, Panel, ReadState, Refresh, time, useResource } from "./ui";
+import { Badge, Empty, labels, Page, Panel, ReadState, Refresh, time, useResource } from "./ui";
 import { canonicalStage, workflowStages } from "../server/workflow-stages";
 import { stageAttempts } from "./workflow-attempts";
 import { WorkflowGraph, workflowLabel } from "./workflow-graph";
+import { WorkflowPayload } from "./workflow-payload";
 
 type Workflow = {
   job: {
@@ -40,7 +41,7 @@ function duration(value: number | null) {
 function Evidence({ items }: { items: Timeline["artifacts"] }) {
   return <>{items.map(artifact => <div key={artifact.id} className="audit-body">
     <strong>{artifact.direction === "input" ? "输入" : "输出"} · {time(artifact.recorded_at)}</strong>
-    <Json value={artifact.payload} />
+    <WorkflowPayload value={artifact.payload} />
   </div>)}</>;
 }
 
@@ -152,7 +153,8 @@ export function IssueWorkflow() {
         <summary>Temporal · {activity.activity} · 第 {activity.attempt} 次 · {time(activity.started_at)}
           {" · "}{duration(seconds(activity.started_at, activity.finished_at))} <Badge value={activity.status} />
         </summary>
-        <div className="audit-body"><strong>输入与输出</strong><Json value={{ 输入: activity.inputs, 输出: activity.output }} /></div>
+        <div className="audit-body"><strong>输入</strong><WorkflowPayload value={activity.inputs} /></div>
+        <div className="audit-body"><strong>输出</strong><WorkflowPayload value={activity.output} /></div>
       </details>)}
       {(before || temporalBefore || data?.nextBefore || data?.temporalNextBefore) && <div className="summary-line">
         {(before || temporalBefore) && <button className="button" onClick={() => choose(selected)}>最新尝试</button>}
