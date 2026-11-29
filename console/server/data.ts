@@ -51,6 +51,17 @@ export function workflowDetail(db: DatabaseSync, issue: number, before: number |
     SELECT j.number,j.title,j.stage,j.last_error,pr.pr_url,
       manual.status AS manual_status,p.status AS publication_status,p.error AS publication_error,
       plan.plan_id,plan.state AS plan_state,plan.error AS plan_error,plan.comment_url,
+      (
+        SELECT COALESCE(
+          (SELECT stage FROM workflow_stage_events WHERE execution_id=e.id ORDER BY id DESC LIMIT 1),
+          (SELECT stage FROM workflow_artifacts WHERE execution_id=e.id ORDER BY id DESC LIMIT 1)
+        ) FROM workflow_executions e WHERE e.issue_number=j.number ORDER BY e.id DESC LIMIT 1
+      ) AS latest_stage,
+      (
+        SELECT COALESCE(a.conclusion,c.conclusion) FROM ci_validations c
+        LEFT JOIN ci_validation_attempts a ON a.run_id=c.run_id
+        WHERE c.issue_number=j.number ORDER BY c.run_id DESC,a.attempt DESC LIMIT 1
+      ) AS ci_conclusion,
       (${manualEligible}) AS manual_allowed
     FROM jobs j
     LEFT JOIN pr_deliveries pr ON pr.issue_number=j.number
@@ -72,6 +83,15 @@ export function workflowDetail(db: DatabaseSync, issue: number, before: number |
     )
     SELECT stage,count(*) AS attempts FROM occurrences GROUP BY stage
   `).all(issue);
+  const transitions = db.prepare(`
+    WITH recorded AS (
+      SELECT s.stage AS source,
+        lead(s.stage) OVER (PARTITION BY s.execution_id ORDER BY s.id) AS target
+      FROM workflow_stage_events s JOIN workflow_executions e ON e.id=s.execution_id
+      WHERE e.issue_number=?
+    )
+    SELECT DISTINCT source,target FROM recorded WHERE target IS NOT NULL AND source!=target ORDER BY source,target
+  `).all(issue);
   const placeholders = stages.map(() => "?").join(",");
   const filter = stages.length ? `AND (
     EXISTS (SELECT 1 FROM workflow_stage_events WHERE execution_id=e.id AND stage IN (${placeholders}))
@@ -81,7 +101,7 @@ export function workflowDetail(db: DatabaseSync, issue: number, before: number |
     WHERE issue_number=? AND (? IS NULL OR id<?) ${filter} ORDER BY id DESC LIMIT 13`)
     .all(issue, before, before, ...stages, ...stages);
   const page = runs.slice(0, 12);
-  return { job, counts, executions: page.map(row => timeline(db, Number(row.id))),
+  return { job, counts, transitions, executions: page.map(row => timeline(db, Number(row.id))),
     nextBefore: runs.length > 12 ? Number(page.at(-1)?.id) : null };
 }
 
