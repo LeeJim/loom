@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS workflow_artifacts (
     id INTEGER PRIMARY KEY,
     execution_id INTEGER NOT NULL REFERENCES workflow_executions(id),
     stage TEXT NOT NULL, direction TEXT NOT NULL CHECK(direction IN ('input','output')),
-    payload TEXT NOT NULL, recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    payload TEXT NOT NULL, recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    stage_event_id INTEGER REFERENCES workflow_stage_events(id)
 );
 CREATE INDEX IF NOT EXISTS workflow_artifacts_execution ON workflow_artifacts(execution_id,id);
 CREATE TABLE IF NOT EXISTS worker_heartbeat (
@@ -41,6 +42,8 @@ CREATE TABLE IF NOT EXISTS worker_heartbeat (
 def initialize(db):
     db.executescript(SCHEMA)
     with db:
+        if "stage_event_id" not in {row[1] for row in db.execute("PRAGMA table_info(workflow_artifacts)")}:
+            db.execute("ALTER TABLE workflow_artifacts ADD COLUMN stage_event_id INTEGER REFERENCES workflow_stage_events(id)")
         db.execute("""UPDATE workflow_executions SET status='interrupted',
                       finished_at=CURRENT_TIMESTAMP WHERE status='running'""")
 
@@ -101,8 +104,11 @@ def record(stage, direction, **payload):
     detail = json.dumps(_sanitize(payload), ensure_ascii=False)
     if len(detail) > 32768:
         detail = json.dumps({"preview": detail[:8192], "truncated": True}, ensure_ascii=False)
-    db.execute("INSERT INTO workflow_artifacts(execution_id,stage,direction,payload) VALUES(?,?,?,?)",
-               (execution, stage, direction, detail))
+    event = db.execute("SELECT id,stage FROM workflow_stage_events WHERE execution_id=? ORDER BY id DESC LIMIT 1",
+                       (execution,)).fetchone()
+    stage_id = event[0] if event and event[1] == stage else None
+    db.execute("INSERT INTO workflow_artifacts(execution_id,stage,direction,payload,stage_event_id) VALUES(?,?,?,?,?)",
+               (execution, stage, direction, detail, stage_id))
     db.commit()
 
 
