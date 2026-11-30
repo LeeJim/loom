@@ -101,3 +101,29 @@ test("plan comment retry finds the existing Bot-authored receipt", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("revision picks the newest same-repository PR with a recorded receipt as fallback", async () => {
+  const issue = { repository: "Test/Loom", number: 15 };
+  const recorded = { number: 21, headSha: "old", url: "https://github.com/Test/Loom/pull/21" };
+  const { latestRelatedPull } = await import("./revision-context.js");
+  const github = {
+    repository: issue.repository,
+    issuePath: () => "/issues/15",
+    async *pages<T>(path: string) {
+      assert.equal(path, "/issues/15/timeline");
+      for (const [number, repository_url, pull_request] of [
+        [20, "https://api.github.com/repos/Test/Loom", {}],
+        [30, "https://api.github.com/repos/test/loom", {}],
+        [60, "https://api.github.com/repos/Elsewhere/Loom", {}],
+        [65, "https://api.github.com/repos/Test/Loom", undefined],
+      ]) {
+        yield { event: "cross-referenced", source: { issue: { number, repository_url, pull_request } } } as T;
+      }
+    },
+    async repo<T>(path: string) {
+      return { number: Number(path.split("/").at(-1)) } as T;
+    },
+  };
+  assert.equal((await latestRelatedPull(github, issue, recorded)).number, 30);
+  assert.equal((await latestRelatedPull({ ...github, async *pages() {} }, issue, recorded)).number, 21);
+});

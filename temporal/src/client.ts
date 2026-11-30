@@ -28,6 +28,7 @@ export function issueClient(client: Client, taskQueue: string) {
     directive: (issue: Issue, event: Directive) =>
       client.workflow.getHandle(workflowId(issue)).signal("loom.directive", event),
     publication: (issue: Issue) => client.workflow.getHandle(workflowId(issue)).signal("loom.publication.requested"),
+    close: (issue: Issue) => client.workflow.getHandle(workflowId(issue)).signal("loom.issue.closed"),
     ci: (issue: Issue, event: CiResult) => client.workflow.getHandle(workflowId(issue)).signal("loom.ci.completed", event),
   };
 }

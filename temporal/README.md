@@ -48,7 +48,18 @@ authorization, and CI matching. It uses transient test persistence.
    the current version with `@loom 通过`. A validated change proceeds to
    draft PR publication while the Issue is open. The pilot CI receiver
    accepts the configured Loom PR validation workflow and checks the PR
-   number and commit against its draft receipt.
+   number and commit against its draft receipt. The workflow remains open after
+   CI so authorized `@loom <feedback>` comments on the Issue can start a
+   revision. A revision reads all Issue comments and the latest related
+   same-repository PR, including its changed files and review comments. It
+   classifies the feedback against the approved plan and scope, requesting
+   fresh approval for changes outside the plan. An open Loom PR is updated
+   on its existing branch. A closed or merged PR provides historical context
+   for a new draft from `main`. Closing the Issue ends the workflow.
+   PR comments provide context and do not independently trigger revisions.
+   Child Workflow activity records link back to the triggering Issue comment.
+   A non-Loom open branch is reported for manual handling. Already completed
+   runs from the older pilot need a separate migration to accept revisions.
 6. To display Activity inputs, outputs, and retry attempts in the existing
    Console, point `LOOM_TEMPORAL_CONSOLE_DB` to the pilot's `pilot.sqlite`
    and give the Console read access. Artifact references are hashes. Keep

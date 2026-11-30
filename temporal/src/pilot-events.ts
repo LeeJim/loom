@@ -24,6 +24,10 @@ export async function pilotEvent(
   if (body.repository?.full_name?.toLowerCase() !== github.repository.toLowerCase()) return;
   const issue = body.issue;
   const identity = (number: number): Issue => ({ repository: github.repository, number });
+  if (issue && !issue.pull_request && profiles.has(issue.number) && event === "issues" &&
+      body.action === "closed" && issue.state === "closed") {
+    return { kind: "close", issue: identity(issue.number), delivery };
+  }
   if (issue && issue.state === "open" && !issue.pull_request && profiles.has(issue.number)) {
     if (event === "issues" && ["opened", "reopened"].includes(body.action ?? "")) {
       return { kind: "start", issue: identity(issue.number), delivery };

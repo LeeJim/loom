@@ -4,7 +4,7 @@ import { issueClient, workflowId } from "./client.js";
 import type { CiResult, Directive, Issue } from "./contracts.js";
 
 export type VerifiedEvent =
-  | { kind: "start" | "publication"; delivery: string; issue: Issue }
+  | { kind: "start" | "publication" | "close"; delivery: string; issue: Issue }
   | { kind: "directive"; delivery: string; issue: Issue; directive: Directive }
   | { kind: "ci"; delivery: string; issue: Issue; result: CiResult };
 
@@ -42,6 +42,7 @@ export class Outbox {
           case "start": await client.start(event.issue); break;
           case "directive": await client.directive(event.issue, event.directive); break;
           case "publication": await client.publication(event.issue); break;
+          case "close": await client.close(event.issue); break;
           case "ci": await client.ci(event.issue, event.result); break;
         }
       } catch (error) {
