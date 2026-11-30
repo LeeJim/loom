@@ -54,6 +54,9 @@ export function recordActivities(db: DatabaseSync, activities: Activities): Acti
     code: wrap("Coding", activities.code),
     validate: wrap("Validation", activities.validate),
     repair: wrap("Repair", activities.repair),
+    reviewPatch: wrap("Review", activities.reviewPatch),
+    prepareRevision: wrap("Revision context", activities.prepareRevision),
+    reportRevision: wrap("Revision report", activities.reportRevision),
     publish: wrap("Publication", activities.publish),
     recordCi: wrap("CI", activities.recordCi),
   };

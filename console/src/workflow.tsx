@@ -21,7 +21,7 @@ type Workflow = {
   transitions: { source: string; target: string }[];
   temporalCounts: { stage: string; attempts: number }[];
   temporalNextBefore: number | null;
-  temporal: { id: number; activity: string; attempt: number; status: string;
+  temporal: { id: number; workflow_id: string; activity: string; attempt: number; status: string;
     inputs: unknown; output: unknown; started_at: string; finished_at: string | null }[];
   temporalUnavailable: boolean;
 };
@@ -149,13 +149,18 @@ export function IssueWorkflow() {
           <summary>执行 #{group.id} · 无法细分到单次的历史产物</summary><Evidence items={group.historical} />
         </details>,
       ])}
-      {data?.temporal.map(activity => <details className="detail" key={`temporal:${activity.id}`}>
-        <summary>Temporal · {activity.activity} · 第 {activity.attempt} 次 · {time(activity.started_at)}
-          {" · "}{duration(seconds(activity.started_at, activity.finished_at))} <Badge value={activity.status} />
-        </summary>
-        <div className="audit-body"><strong>输入</strong><WorkflowPayload value={activity.inputs} /></div>
-        <div className="audit-body"><strong>输出</strong><WorkflowPayload value={activity.output} /></div>
-      </details>)}
+      {data?.temporal.map(activity => {
+        const trigger = /\/implementation\/feedback\/(\d+)\/\d+$/.exec(activity.workflow_id)?.[1];
+        return <details className="detail" key={`temporal:${activity.id}`}>
+          <summary>Temporal · {activity.activity} · 第 {activity.attempt} 次 · {time(activity.started_at)}
+            {" · "}{duration(seconds(activity.started_at, activity.finished_at))} <Badge value={activity.status} />
+          </summary>
+          {trigger && <div className="audit-body"><a className="text-link"
+            href={`${repository}/issues/${issue}#issuecomment-${trigger}`}>触发本轮修复的 Issue 评论</a></div>}
+          <div className="audit-body"><strong>输入</strong><WorkflowPayload value={activity.inputs} /></div>
+          <div className="audit-body"><strong>输出</strong><WorkflowPayload value={activity.output} /></div>
+        </details>;
+      })}
       {(before || temporalBefore || data?.nextBefore || data?.temporalNextBefore) && <div className="summary-line">
         {(before || temporalBefore) && <button className="button" onClick={() => choose(selected)}>最新尝试</button>}
         {data?.nextBefore && <button className="button" onClick={() => setParams({ stage: selected,

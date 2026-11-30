@@ -91,7 +91,8 @@ export class GitHub {
   }
 
   async repo<T>(path: string, body?: unknown): Promise<T> {
-    return this.request(await this.installationToken(), `/repos/${this.repository}${path}`, body);
+    return this.request(await this.installationToken(path.startsWith("/issues/") ? "issues" : "delivery"),
+      `/repos/${this.repository}${path}`, body);
   }
 
   async postIssueComment(issue: Issue, body: string): Promise<GitHubComment> {
@@ -99,12 +100,16 @@ export class GitHub {
       `/repos/${this.repository}${this.issuePath(issue)}/comments`, { body });
   }
 
-  async *comments(issue: Issue): AsyncGenerator<GitHubComment> {
+  async *pages<T>(path: string): AsyncGenerator<T> {
     for (let page = 1; ; page++) {
-      const batch = await this.repo<GitHubComment[]>(`${this.issuePath(issue)}/comments?per_page=100&page=${page}`);
+      const batch = await this.repo<T[]>(`${path}?per_page=100&page=${page}`);
       yield* batch;
       if (batch.length < 100) return;
     }
+  }
+
+  comments(issue: Issue): AsyncGenerator<GitHubComment> {
+    return this.pages(`${this.issuePath(issue)}/comments`);
   }
 
   async authorized(user: GitHubComment["user"]): Promise<boolean> {
