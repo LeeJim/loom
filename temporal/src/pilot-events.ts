@@ -3,6 +3,11 @@ import type { GitHub, GitHubComment } from "./github.js";
 import { issueDirective } from "./ingress.js";
 import type { VerifiedEvent } from "./outbox.js";
 
+const validationWorkflows = new Set([
+  ".github/workflows/loom.yml",
+  ".github/workflows/loom-pr-validation.yml",
+]);
+
 type Payload = {
   repository?: { full_name?: string };
   action?: string;
@@ -42,7 +47,7 @@ export async function pilotEvent(
   }
   const run = body.workflow_run;
   if (event !== "workflow_run" || body.action !== "completed" || run?.status !== "completed" ||
-      run.event !== "pull_request" || run.path !== ".github/workflows/loom-pr-validation.yml" ||
+      run.event !== "pull_request" || !validationWorkflows.has(run.path) ||
       !/^[a-f0-9]{40}$/.test(run.head_sha) || !Number.isSafeInteger(run.id) || run.id <= 0 ||
       !Number.isSafeInteger(run.run_attempt) || run.run_attempt <= 0 ||
       !["success", "failure", "cancelled", "timed_out", "skipped", "neutral",

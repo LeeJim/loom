@@ -1,0 +1,23 @@
+[Unit]
+Description=Loom Temporal TypeScript Worker
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=loom
+Group=loom
+SupplementaryGroups=docker
+WorkingDirectory=/opt/loom/temporal/current
+EnvironmentFile=/etc/loom/temporal.env
+ExecStart=/usr/bin/node dist/pilot-worker.js
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=390s
+KillMode=mixed
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

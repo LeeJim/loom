@@ -48,15 +48,18 @@ export async function runOpenCode(
   input: Omit<Parameters<typeof sandboxArgs>[0], "name">,
   signal?: AbortSignal,
 ): Promise<string> {
+  signal?.throwIfAborted();
   const name = `loom-temporal-${randomUUID()}`;
   const args = sandboxArgs({ ...input, name });
   // The command line can contain Issue text. Keep process exceptions outside persisted history.
   try {
     const { stdout } = await execute("docker", args, { signal, timeout: 240_000, maxBuffer: 1024 * 1024 });
+    signal?.throwIfAborted();
     if (stdout.trim()) return stdout;
     throw new Error("Empty OpenCode output");
   } catch {
     await execute("docker", ["rm", "-f", name], { timeout: 15_000 }).catch(() => undefined);
+    signal?.throwIfAborted();
     throw new Error("OpenCode sandbox did not produce an output");
   }
 }

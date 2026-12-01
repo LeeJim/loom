@@ -13,6 +13,8 @@ export async function runWorker(
       namespace: options.namespace,
       taskQueue: options.taskQueue,
       maxConcurrentActivityTaskExecutions: options.concurrency,
+      shutdownGraceTime: "5 minutes",
+      shutdownForceTime: "6 minutes",
       workflowsPath: fileURLToPath(new URL("./workflow.js", import.meta.url)),
       activities,
     });
